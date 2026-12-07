@@ -101,7 +101,9 @@ class CompareTimeTrigger(Trigger):
             now = dt_util.now()
             if target > now:
                 return target, kind
-            if kind in ("time", "date"):
+            # Only a bare time of day repeats daily. A date (YYYY-MM-DD) or a
+            # full datetime is a single point in time and fires once.
+            if kind == "time":
                 while target <= now:
                     target += timedelta(days=1)
                 return target, kind
