@@ -15,6 +15,7 @@ SAVER_SCHEMA = vol.Schema(
 )
 
 SAVER_ENTITY_ID = f"{DOMAIN}.{DOMAIN}"
+DATA_COMPONENT = "component"
 ATTR_VARIABLES = "variables"
 ATTR_ENTITIES = "entities"
 
@@ -89,6 +90,17 @@ SERVICE_SET_VARIABLE_SCHEMA = vol.All(
     }),
     _validate_set_variable,
 )
+
+SERVICES = [
+    SERVICE_CLEAR,
+    SERVICE_DELETE,
+    SERVICE_DELETE_REGEX,
+    SERVICE_DELETE_VARIABLE,
+    SERVICE_DELETE_VARIABLE_REGEX,
+    SERVICE_RESTORE_STATE,
+    SERVICE_SAVE_STATE,
+    SERVICE_SET_VARIABLE,
+]
 
 # Condition-related constants
 CONF_VARIABLE = "variable"

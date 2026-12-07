@@ -65,9 +65,15 @@ class CompareTimeTrigger(Trigger):
         return config
 
     async def async_attach_runner(
-        self, run_action: TriggerActionRunner
+        self,
+        run_action: TriggerActionRunner,
+        did_not_trigger: Any = None,
     ) -> CALLBACK_TYPE:
-        """Schedule a point-in-time callback and re-arm on variable changes."""
+        """Schedule a point-in-time callback and re-arm on variable changes.
+
+        Since HA 2026.7 Core passes ``did_not_trigger`` as second positional
+        argument. It is optional here so older HA versions keep working.
+        """
         hass = self._hass
         options: dict[str, Any] = dict(self._config.options or {})
         variable: str = options[CONF_VARIABLE]
@@ -95,7 +101,9 @@ class CompareTimeTrigger(Trigger):
             now = dt_util.now()
             if target > now:
                 return target, kind
-            if kind in ("time", "date"):
+            # Only a bare time of day repeats daily. A date (YYYY-MM-DD) or a
+            # full datetime is a single point in time and fires once.
+            if kind == "time":
                 while target <= now:
                     target += timedelta(days=1)
                 return target, kind

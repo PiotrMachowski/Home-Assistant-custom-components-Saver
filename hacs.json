@@ -2,5 +2,6 @@
   "name": "Saver",
   "render_readme": true,
   "zip_release": true,
-  "filename": "saver.zip"
+  "filename": "saver.zip",
+  "homeassistant": "2026.5.0"
 }
