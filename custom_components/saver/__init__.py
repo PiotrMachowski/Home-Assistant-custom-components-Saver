@@ -45,12 +45,34 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     return True
 
 
-async def async_setup_entry(hass, config_entry):
+async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
     if hass.data.get(DOMAIN, {}).get("setup_done"):
         return True
     result = await hass.async_add_executor_job(setup_entry, hass, config_entry)
-    hass.data.setdefault(DOMAIN, {})["setup_done"] = True
+    data = hass.data.setdefault(DOMAIN, {})
+    data["setup_done"] = True
+    data["entry_id"] = config_entry.entry_id
     return result
+
+
+async def async_unload_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
+    """Unload the Saver config entry (services and the saver.saver entity).
+
+    Saved entities and variables are kept: RestoreEntity stores the last state
+    when the entity is removed, so it is restored on the next setup/reload.
+    The template globals stay registered and return None while Saver is unloaded.
+    """
+    data = hass.data.get(DOMAIN, {})
+    if data.get("entry_id") != config_entry.entry_id:
+        # Saver was set up from configuration.yaml, nothing owned by this entry.
+        return True
+    for service in SERVICES:
+        hass.services.async_remove(DOMAIN, service)
+    component: EntityComponent | None = data.get(DATA_COMPONENT)
+    if component is not None:
+        await component.async_remove_entity(SAVER_ENTITY_ID)
+    hass.data.pop(DOMAIN, None)
+    return True
 
 
 class SaverNamespace:
@@ -253,6 +275,7 @@ def setup_templates(hass: HomeAssistant) -> None:
 
 def setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
     component = EntityComponent(_LOGGER, DOMAIN, hass)
+    hass.data.setdefault(DOMAIN, {})[DATA_COMPONENT] = component
     saver_entity = SaverEntity()
     component.add_entities([saver_entity])
     setup_templates(hass)
