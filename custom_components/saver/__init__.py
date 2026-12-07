@@ -383,6 +383,7 @@ class SaverEntity(RestoreEntity):
             for entity_id in entity_ids:
                 tmp.pop(entity_id)
             self._entities_db = tmp
+            self.schedule_update_ha_state()
         data: dict[str, Any] = { "entities": entities_data }
         if transition is not None:
             data["transition"] = transition
