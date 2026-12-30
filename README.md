@@ -70,6 +70,47 @@ Add following code in configuration.yaml:
 saver:
 ```
 
+## Quick start: timers without variables
+
+You do not have to deal with variables to run something later. Start a timer, and use the trigger **Saver: Timer finished** in the same automation. Saver only takes care of the timer, everything else is done with normal Home Assistant actions.
+
+```yaml
+alias: Cellar light
+triggers:
+  - trigger: state
+    entity_id: binary_sensor.cellar_motion
+    to: "on"
+  - trigger: saver.timer_finished
+actions:
+  - if:
+      - condition: saver.timer_finished
+    then:
+      - action: light.turn_off
+        target:
+          entity_id: light.cellar
+    else:
+      - action: light.turn_on
+        target:
+          entity_id: light.cellar
+      - action: saver.start_timer
+        data:
+          duration: "00:05:00"
+```
+
+- Every new motion starts the timer over.
+- Timers survive a restart. A timer that ran out in the meantime finishes about 10 seconds after Home Assistant has started.
+- The conditions of the automation (*And if*) apply to the run started by the timer, too.
+- Running timers are listed in the `timers` attribute of `saver.saver`.
+
+### Optional names
+
+The name of a timer or variable can be left empty everywhere. It then belongs to the automation that uses it: renaming the automation keeps the value, a duplicated automation gets its own, and the value is deleted together with the automation. (Automations written in YAML without an `id` are identified by their `entity_id` instead.)
+
+Enter a name if:
+- an automation needs several timers,
+- several automations share a timer or variable,
+- a timer is started or cancelled in a script, or an action is called from the developer tools.
+
 ## Available services
 
 ### Save state
@@ -144,6 +185,33 @@ data:
   use_current_time: true
 ```
 
+`name` is optional inside automations and scripts, see [Optional names](#optional-names).
+
+### Start timer
+Starts a timer. When it has run out, the trigger `saver.timer_finished` fires. If the timer is already running, it starts over.
+```yaml
+service: saver.start_timer
+data:
+  duration: "00:05:00"
+  name: cellar_light   # optional
+```
+
+### Cancel timer
+Stops a timer, the trigger will not fire.
+```yaml
+service: saver.cancel_timer
+data:
+  name: cellar_light   # optional
+```
+
+### Mark as done
+Remembers that something was done just now. Check it with the condition `saver.done_today`.
+```yaml
+service: saver.mark_done
+data:
+  name: shading   # optional
+```
+
 ### Delete variable
 Deletes a saved variable.
 ```yaml
@@ -161,7 +229,7 @@ data:
 ```
 
 ### Clear
-Deletes all saved data.
+Deletes all saved data, including running timers.
 ```yaml
 service: saver.clear
 ```
@@ -218,9 +286,62 @@ The previous `saver_variable` and `saver_entity` functions are still available f
 {{ saver_entity("sun.sun", "azimuth") }}
 ```
 
+## Automation Triggers
+
+### Timer finished
+
+Fires when a timer started with `saver.start_timer` has run out. Without a name it listens to the timer of its own automation.
+
+```yaml
+trigger: saver.timer_finished
+```
+
+```yaml
+trigger: saver.timer_finished
+options:
+  name: cellar_light
+```
+
+### Variable time reached
+
+Fires when the time or datetime stored in a variable is reached, with an optional offset in seconds.
+
+```yaml
+trigger: saver.compare_time
+options:
+  variable: timer_start
+  offset: 300
+```
+
 ## Automation Conditions
 
 Saver provides custom automation conditions that appear in the Home Assistant automation UI. These mirror the template comparison functions and can be added visually.
+
+### Timer finished
+
+True if the current run was started by the trigger `saver.timer_finished`, so no trigger ID is needed. Without a name, any finished Saver timer of the automation matches.
+
+```yaml
+condition: saver.timer_finished
+```
+
+### Timer is running
+
+```yaml
+condition: saver.timer_running
+```
+
+### Already done today
+
+True if `saver.mark_done` already ran today. Combined with `not`, something happens only once a day.
+
+```yaml
+condition: not
+conditions:
+  - condition: saver.done_today
+```
+
+All three accept an optional `name` in `options`.
 
 ### Time elapsed
 
@@ -286,6 +407,11 @@ After the completion of the services mentioned before, the following events are 
 | **set_variable**          | event_saver_saved_variable            | variable, value           |
 | **delete_variable**       | event_saver_deleted_variable          | variable                  |
 | **delete_variable_regex** | event_saver_deleted_variable_by_regex | variables, regex          |
+| **start_timer**           | event_saver_timer_started             | timer, name, finishes_at  |
+| **cancel_timer**          | event_saver_timer_cancelled           | timer, name               |
+| **mark_done**             | event_saver_marked_done               | key, name                 |
+
+In addition, `event_saver_timer_finished` (`timer`, `name`) is fired when a timer has run out.
 
 The events can be used to trigger further automations that depend on the completion of the services. The documentation is provided [here](https://www.home-assistant.io/docs/automation/trigger/#event-trigger). 
 
