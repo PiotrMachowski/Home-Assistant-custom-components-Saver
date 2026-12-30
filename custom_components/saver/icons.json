@@ -15,11 +15,23 @@
         },
         "compare_time": {
             "condition": "mdi:clock-check-outline"
+        },
+        "timer_finished": {
+            "condition": "mdi:timer-check-outline"
+        },
+        "timer_running": {
+            "condition": "mdi:timer-sand"
+        },
+        "done_today": {
+            "condition": "mdi:calendar-check"
         }
     },
     "triggers": {
         "compare_time": {
             "trigger": "mdi:clock-start"
+        },
+        "timer_finished": {
+            "trigger": "mdi:timer-check-outline"
         }
     },
     "services": {
@@ -46,6 +58,15 @@
         },
         "restore_state": {
             "service": "mdi:restore"
+        },
+        "start_timer": {
+            "service": "mdi:timer-play-outline"
+        },
+        "cancel_timer": {
+            "service": "mdi:timer-off-outline"
+        },
+        "mark_done": {
+            "service": "mdi:check-circle-outline"
         }
     }
 }

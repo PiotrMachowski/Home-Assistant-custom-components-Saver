@@ -21,7 +21,7 @@ delete_variable:
   fields:
     name:
       example: counter
-      required: true
+      required: false
       selector:
         text:
 
@@ -35,11 +35,6 @@ delete_variable_regex:
 
 set_variable:
   fields:
-    name:
-      example: counter
-      required: true
-      selector:
-        text:
     value:
       example: "3"
       required: false
@@ -54,6 +49,41 @@ set_variable:
       required: false
       selector:
         boolean:
+    name:
+      example: counter
+      required: false
+      selector:
+        text:
+
+start_timer:
+  fields:
+    duration:
+      example: "00:05:00"
+      required: true
+      selector:
+        duration:
+          enable_day: true
+    name:
+      example: cellar_light
+      required: false
+      selector:
+        text:
+
+cancel_timer:
+  fields:
+    name:
+      example: cellar_light
+      required: false
+      selector:
+        text:
+
+mark_done:
+  fields:
+    name:
+      example: shading
+      required: false
+      selector:
+        text:
 
 save_state:
   fields:

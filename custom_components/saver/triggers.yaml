@@ -1,7 +1,7 @@
 compare_time:
   fields:
     variable:
-      required: true
+      required: false
       selector:
         text:
     offset:
@@ -11,3 +11,10 @@ compare_time:
           max: 86400
           step: 1
           unit_of_measurement: s
+
+timer_finished:
+  fields:
+    name:
+      required: false
+      selector:
+        text:
