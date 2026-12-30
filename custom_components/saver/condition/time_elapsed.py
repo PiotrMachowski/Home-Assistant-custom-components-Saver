@@ -12,7 +12,14 @@ from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers.condition import Condition, ConditionConfig
 from homeassistant.helpers.typing import ConfigType
 
-from ..const import CONF_VARIABLE, CONF_ABOVE, CONF_BELOW, SAVER_ENTITY_ID
+from ..const import (
+    CONF_VARIABLE,
+    CONF_ABOVE,
+    CONF_BELOW,
+    OPTIONAL_NAME,
+    SAVER_ENTITY_ID,
+)
+from ..scope import scope_for_variables, storage_key
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -20,7 +27,7 @@ CONDITION_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_OPTIONS): vol.All(
             vol.Schema({
-                vol.Required(CONF_VARIABLE): cv.string,
+                vol.Optional(CONF_VARIABLE): OPTIONAL_NAME,
                 vol.Optional(CONF_ABOVE): vol.Coerce(float),
                 vol.Optional(CONF_BELOW): vol.Coerce(float),
             }),
@@ -54,7 +61,11 @@ class TimeElapsedCondition(Condition):
 
             ns = SaverNamespace(self._hass, SAVER_ENTITY_ID)
             options = self._options()
-            variable = options.get(CONF_VARIABLE)
+            variable = storage_key(
+                "",
+                options.get(CONF_VARIABLE),
+                scope_for_variables(self._hass, kwargs.get("variables")),
+            )
             elapsed = ns.time_elapsed(variable)
             if elapsed is None:
                 return False

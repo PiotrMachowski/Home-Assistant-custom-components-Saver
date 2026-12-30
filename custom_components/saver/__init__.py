@@ -1,12 +1,17 @@
 import json
 import logging
 import regex
-from datetime import datetime
+from collections import OrderedDict
+from datetime import datetime, timedelta
 from typing import Any, Callable
 
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.core import HomeAssistant, ServiceCall
+from homeassistant.core import CALLBACK_TYPE, CoreState, Event, HomeAssistant, ServiceCall, callback
+from homeassistant.helpers import entity_registry as er
+from homeassistant.helpers.dispatcher import async_dispatcher_send
+from homeassistant.helpers.event import async_track_point_in_time
 from homeassistant.helpers.restore_state import RestoreEntity
+from homeassistant.helpers.start import async_at_started
 from homeassistant.helpers.entity_component import EntityComponent
 from homeassistant.helpers.template import Template, TemplateEnvironment
 from homeassistant.util import dt as dt_util
@@ -18,6 +23,7 @@ except ImportError:
 
 
 from .const import *
+from .scope import display_name, is_orphaned, key_for_call
 from .utils import parse_datetime
 
 _LOGGER = logging.getLogger(__name__)
@@ -45,12 +51,34 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     return True
 
 
-async def async_setup_entry(hass, config_entry):
+async def async_setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
     if hass.data.get(DOMAIN, {}).get("setup_done"):
         return True
     result = await hass.async_add_executor_job(setup_entry, hass, config_entry)
-    hass.data.setdefault(DOMAIN, {})["setup_done"] = True
+    data = hass.data.setdefault(DOMAIN, {})
+    data["setup_done"] = True
+    data["entry_id"] = config_entry.entry_id
     return result
+
+
+async def async_unload_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
+    """Unload the Saver config entry (services and the saver.saver entity).
+
+    Saved entities and variables are kept: RestoreEntity stores the last state
+    when the entity is removed, so it is restored on the next setup/reload.
+    The template globals stay registered and return None while Saver is unloaded.
+    """
+    data = hass.data.get(DOMAIN, {})
+    if data.get("entry_id") != config_entry.entry_id:
+        # Saver was set up from configuration.yaml, nothing owned by this entry.
+        return True
+    for service in SERVICES:
+        hass.services.async_remove(DOMAIN, service)
+    component: EntityComponent | None = data.get(DATA_COMPONENT)
+    if component is not None:
+        await component.async_remove_entity(SAVER_ENTITY_ID)
+    hass.data.pop(DOMAIN, None)
+    return True
 
 
 class SaverNamespace:
@@ -253,13 +281,16 @@ def setup_templates(hass: HomeAssistant) -> None:
 
 def setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
     component = EntityComponent(_LOGGER, DOMAIN, hass)
+    hass.data.setdefault(DOMAIN, {})[DATA_COMPONENT] = component
     saver_entity = SaverEntity()
     component.add_entities([saver_entity])
     setup_templates(hass)
 
-    def clear(_call: ServiceCall) -> None:
-        saver_entity.clear()
-        hass.bus.fire('event_saver_cleared')
+    # Actions with an optional name have to run in the event loop: only there the
+    # calling automation is known.
+    async def clear(_call: ServiceCall) -> None:
+        saver_entity.async_clear()
+        hass.bus.async_fire('event_saver_cleared')
 
     def delete(call: ServiceCall) -> None:
         data = call.data
@@ -273,17 +304,16 @@ def setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
         entities = saver_entity.delete_regex(entity_id_regex)
         hass.bus.fire('event_saver_deleted_entity_by_regex', {'entity_id_regex': entity_id_regex, 'entities': entities})
 
-    def delete_variable(call: ServiceCall) -> None:
-        data = call.data
-        variable = data[CONF_NAME]
-        saver_entity.delete_variable(variable)
-        hass.bus.fire('event_saver_deleted_variable', {'variable': variable})
+    async def delete_variable(call: ServiceCall) -> None:
+        variable = key_for_call(hass, call, "", call.data.get(CONF_NAME))
+        saver_entity.async_delete_variables([variable])
+        hass.bus.async_fire('event_saver_deleted_variable', {'variable': variable})
 
-    def delete_variable_regex(call: ServiceCall) -> None:
+    async def delete_variable_regex(call: ServiceCall) -> None:
         data = call.data
         variable_regex = data[CONF_REGEX]
-        variables = saver_entity.delete_variable_regex(variable_regex)
-        hass.bus.fire('event_saver_deleted_variable_by_regex', {'regex': variable_regex, 'variables': variables})
+        variables = saver_entity.async_delete_variable_regex(variable_regex)
+        hass.bus.async_fire('event_saver_deleted_variable_by_regex', {'regex': variable_regex, 'variables': variables})
 
     def restore_state(call: ServiceCall) -> None:
         data = call.data
@@ -299,9 +329,9 @@ def setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
         saver_entity.save(entity_id)
         hass.bus.fire('event_saver_saved_entity', {'entity_id': entity_id})
 
-    def set_variable(call) -> None:
+    async def set_variable(call: ServiceCall) -> None:
         data = call.data
-        name = data[CONF_NAME]
+        name = key_for_call(hass, call, "", data.get(CONF_NAME))
         if data.get(CONF_USE_CURRENT_TIME, False):
             value = dt_util.now().isoformat()
         elif CONF_VALUE_ENTITY in data:
@@ -309,8 +339,35 @@ def setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
             value = state.state if state is not None else None
         else:
             value = data[CONF_VALUE]
-        saver_entity.set_variable(name, value)
-        hass.bus.fire('event_saver_saved_variable', {'variable': name, 'value': value})
+        saver_entity.async_set_variable(name, value)
+        hass.bus.async_fire('event_saver_saved_variable', {'variable': name, 'value': value})
+
+    async def start_timer(call: ServiceCall) -> None:
+        key = key_for_call(hass, call, TIMER_PREFIX, call.data.get(CONF_NAME), automation_only=True)
+        # Add the duration in UTC, otherwise it is off by an hour when the clocks change
+        finishes_at = dt_util.as_local(dt_util.utcnow() + call.data[CONF_DURATION])
+        saver_entity.async_set_variable(key, finishes_at.isoformat())
+        hass.bus.async_fire('event_saver_timer_started', {
+            'timer': key,
+            'name': display_name(hass, key, TIMER_PREFIX),
+            'finishes_at': finishes_at.isoformat(),
+        })
+
+    async def cancel_timer(call: ServiceCall) -> None:
+        key = key_for_call(hass, call, TIMER_PREFIX, call.data.get(CONF_NAME), automation_only=True)
+        if saver_entity.async_delete_variables([key]):
+            hass.bus.async_fire('event_saver_timer_cancelled', {
+                'timer': key,
+                'name': display_name(hass, key, TIMER_PREFIX),
+            })
+
+    async def mark_done(call: ServiceCall) -> None:
+        key = key_for_call(hass, call, DONE_PREFIX, call.data.get(CONF_NAME))
+        saver_entity.async_set_variable(key, dt_util.now().isoformat())
+        hass.bus.async_fire('event_saver_marked_done', {
+            'key': key,
+            'name': display_name(hass, key, DONE_PREFIX),
+        })
 
     hass.services.register(DOMAIN, SERVICE_CLEAR, clear, SERVICE_CLEAR_SCHEMA)
     hass.services.register(DOMAIN, SERVICE_DELETE, delete, SERVICE_DELETE_SCHEMA)
@@ -320,6 +377,9 @@ def setup_entry(hass: HomeAssistant, config_entry: ConfigEntry) -> bool:
     hass.services.register(DOMAIN, SERVICE_RESTORE_STATE, restore_state, SERVICE_RESTORE_STATE_SCHEMA)
     hass.services.register(DOMAIN, SERVICE_SAVE_STATE, save_state, SERVICE_SAVE_STATE_SCHEMA)
     hass.services.register(DOMAIN, SERVICE_SET_VARIABLE, set_variable, SERVICE_SET_VARIABLE_SCHEMA)
+    hass.services.register(DOMAIN, SERVICE_START_TIMER, start_timer, SERVICE_START_TIMER_SCHEMA)
+    hass.services.register(DOMAIN, SERVICE_CANCEL_TIMER, cancel_timer, SERVICE_CANCEL_TIMER_SCHEMA)
+    hass.services.register(DOMAIN, SERVICE_MARK_DONE, mark_done, SERVICE_MARK_DONE_SCHEMA)
 
     return True
 
@@ -331,15 +391,19 @@ class SaverEntity(RestoreEntity):
         self._entities_db = {}
         self._variables_db = {}
         self._attr_unique_id = SAVER_ENTITY_ID
+        # Scheduled timers: key -> (end time, function that stops waiting)
+        self._timers: dict[str, tuple[datetime, CALLBACK_TYPE]] = {}
+        self._timers_ready = False
+        self._overdue_delay = 0
 
     @property
     def name(self) -> str:
         return NAME
 
-    def clear(self) -> None:
+    @callback
+    def async_clear(self) -> None:
         self._entities_db = {}
-        self._variables_db = {}
-        self.schedule_update_ha_state()
+        self._async_update_variables({})
 
     def delete(self, entity_ids: list[str]) -> None:
         tmp = {**self._entities_db}
@@ -354,21 +418,25 @@ class SaverEntity(RestoreEntity):
         self.delete(entity_ids)
         return entity_ids
 
-    def delete_variable(self, variable: str) -> None:
-        self._delete_variables([variable])
-
-    def delete_variable_regex(self, variable_regex: str) -> list[str]:
+    @callback
+    def async_delete_variable_regex(self, variable_regex: str) -> list[str]:
         variables = [variable for variable in self._variables_db if regex.match(variable_regex, variable)]
-        self._delete_variables(variables)
+        self.async_delete_variables(variables)
         return variables
 
-    def _delete_variables(self, variables: list[str]) -> None:
-        tmp = {**self._variables_db}
-        for variable in variables:
-            if variable in tmp:
-                tmp.pop(variable)
-        self._variables_db = tmp
-        self.schedule_update_ha_state()
+    @callback
+    def async_delete_variables(self, variables: list[str]) -> bool:
+        """Delete variables, return True if at least one of them existed."""
+        remaining = {k: v for k, v in self._variables_db.items() if k not in variables}
+        found = len(remaining) != len(self._variables_db)
+        self._async_update_variables(remaining)
+        return found
+
+    @callback
+    def _async_update_variables(self, variables: dict[str, Any]) -> None:
+        self._variables_db = variables
+        self._async_schedule_timers()
+        self.async_write_ha_state()
 
     def restore(self, entity_ids: list[str], delete: bool, transition: float | None) -> None:
         entity_ids = [entity_id for entity_id in entity_ids if entity_id in self._entities_db]
@@ -383,6 +451,7 @@ class SaverEntity(RestoreEntity):
             for entity_id in entity_ids:
                 tmp.pop(entity_id)
             self._entities_db = tmp
+            self.schedule_update_ha_state()
         data: dict[str, Any] = { "entities": entities_data }
         if transition is not None:
             data["transition"] = transition
@@ -394,18 +463,92 @@ class SaverEntity(RestoreEntity):
             self._entities_db[entity_id] = self.hass.states.get(entity_id)
         self.schedule_update_ha_state()
 
-    def set_variable(self, variable: str, value: Any) -> None:
-        self._variables_db = {
-            **self._variables_db,
-            variable: value,
+    @callback
+    def async_set_variable(self, variable: str, value: Any) -> None:
+        self._async_update_variables({**self._variables_db, variable: value})
+
+    # -- timers: variables with the prefix "timer:" that hold the end time --
+
+    @callback
+    def _async_schedule_timers(self, overdue_delay: float = 0) -> None:
+        """Wait for every stored timer, and stop waiting for the ones that are gone."""
+        if not self._timers_ready:
+            return
+        end_times = {
+            key: end_time
+            for key, value in self._variables_db.items()
+            if key.startswith(TIMER_PREFIX) and (end_time := parse_datetime(str(value))) is not None
         }
-        self.schedule_update_ha_state()
+        for key, (end_time, stop_waiting) in list(self._timers.items()):
+            if end_times.get(key) != end_time:
+                stop_waiting()
+                del self._timers[key]
+        earliest = dt_util.utcnow() + timedelta(seconds=overdue_delay)
+        for key, end_time in end_times.items():
+            if key not in self._timers:
+                self._timers[key] = (end_time, async_track_point_in_time(
+                    self.hass, self._timer_callback(key), max(end_time, earliest)
+                ))
+
+    def _timer_callback(self, key: str) -> Callable[[datetime], None]:
+        @callback
+        def finished(now: datetime) -> None:
+            self._timers.pop(key, None)
+            name = display_name(self.hass, key, TIMER_PREFIX)
+            self.async_delete_variables([key])
+            self.hass.bus.async_fire('event_saver_timer_finished', {'timer': key, 'name': name})
+            async_dispatcher_send(self.hass, SIGNAL_TIMER_FINISHED.format(key), name, now)
+
+        return finished
+
+    @callback
+    def _async_start_timers(self, _hass: HomeAssistant) -> None:
+        """Pick up the stored timers once Home Assistant has started."""
+        self._timers_ready = True
+        self._async_schedule_timers(self._overdue_delay)
+
+    @callback
+    def _async_stop_timers(self) -> None:
+        self._timers_ready = False
+        for _, stop_waiting in self._timers.values():
+            stop_waiting()
+        self._timers = {}
+
+    # -- automatic names --
+
+    @callback
+    def _async_remember_run(self, event: Event) -> None:
+        """Remember which automation without an id a run belongs to."""
+        entity_id = event.data.get("entity_id")
+        if entity_id is None or er.async_get(self.hass).async_get(entity_id) is not None:
+            return
+        runs = self.hass.data[DOMAIN].setdefault(DATA_RUNS, OrderedDict())
+        runs[event.context.id] = entity_id
+        while len(runs) > 500:
+            runs.popitem(last=False)
+
+    @callback
+    def _async_registry_updated(self, event: Event) -> None:
+        """Delete the automatic values of automations and scripts that were deleted."""
+        if event.data["action"] != "remove" or event.data["entity_id"].split(".")[0] not in SCOPE_DOMAINS:
+            return
+        orphaned = [
+            key for key in self._variables_db
+            if is_orphaned(self.hass, key, (TIMER_PREFIX, DONE_PREFIX))
+        ]
+        if orphaned:
+            self.async_delete_variables(orphaned)
 
     @property
     def state_attributes(self) -> dict[str, Any]:
         return {
             ATTR_ENTITIES: self._entities_db,
-            ATTR_VARIABLES: self._variables_db
+            ATTR_VARIABLES: self._variables_db,
+            ATTR_TIMERS: {
+                display_name(self.hass, key, TIMER_PREFIX): value
+                for key, value in self._variables_db.items()
+                if key.startswith(TIMER_PREFIX)
+            },
         }
 
     @property
@@ -422,6 +565,14 @@ class SaverEntity(RestoreEntity):
         ):
             self._variables_db = state.attributes[ATTR_VARIABLES]
             self._entities_db = state.attributes[ATTR_ENTITIES]
+        self.async_on_remove(self.hass.bus.async_listen("automation_triggered", self._async_remember_run))
+        self.async_on_remove(
+            self.hass.bus.async_listen(er.EVENT_ENTITY_REGISTRY_UPDATED, self._async_registry_updated)
+        )
+        self.async_on_remove(self._async_stop_timers)
+        # Only a restart needs the delay, reloading Saver does not
+        self._overdue_delay = 0 if self.hass.state is CoreState.running else OVERDUE_DELAY
+        self.async_on_remove(async_at_started(self.hass, self._async_start_timers))
 
     @staticmethod
     def convert_to_scene_params(saved_state: Any) -> dict[str, Any]:

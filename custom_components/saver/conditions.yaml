@@ -1,7 +1,7 @@
 time_elapsed:
   fields:
     variable:
-      required: true
+      required: false
       selector:
         text:
     above:
@@ -20,7 +20,7 @@ time_elapsed:
 compare_value:
   fields:
     variable:
-      required: true
+      required: false
       selector:
         text:
     comparison:
@@ -43,7 +43,7 @@ compare_value:
 compare_time:
   fields:
     variable:
-      required: true
+      required: false
       selector:
         text:
     comparison:
@@ -56,5 +56,26 @@ compare_time:
             - "before"
             - "after_now"
     compare_to:
+      selector:
+        text:
+
+timer_finished:
+  fields:
+    name:
+      required: false
+      selector:
+        text:
+
+timer_running:
+  fields:
+    name:
+      required: false
+      selector:
+        text:
+
+done_today:
+  fields:
+    name:
+      required: false
       selector:
         text:

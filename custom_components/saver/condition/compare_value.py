@@ -22,15 +22,17 @@ from ..const import (
     CMP_LT,
     CMP_GTE,
     CMP_LTE,
+    OPTIONAL_NAME,
     SAVER_ENTITY_ID,
 )
+from ..scope import scope_for_variables, storage_key
 
 _LOGGER = logging.getLogger(__name__)
 
 CONDITION_SCHEMA = vol.Schema(
     {
         vol.Required(CONF_OPTIONS): vol.Schema({
-            vol.Required(CONF_VARIABLE): cv.string,
+            vol.Optional(CONF_VARIABLE): OPTIONAL_NAME,
             vol.Required(CONF_COMPARISON): vol.In([CMP_EQ, CMP_NEQ, CMP_GT, CMP_LT, CMP_GTE, CMP_LTE]),
             vol.Required(CONF_VALUE): cv.string,
         }),
@@ -71,7 +73,11 @@ class CompareValueCondition(Condition):
 
             ns = SaverNamespace(self._hass, SAVER_ENTITY_ID)
             options = self._options()
-            variable = options.get(CONF_VARIABLE)
+            variable = storage_key(
+                "",
+                options.get(CONF_VARIABLE),
+                scope_for_variables(self._hass, kwargs.get("variables")),
+            )
             comparison = options.get(CONF_COMPARISON)
             value = options.get(CONF_VALUE)
             method_name = _CMP_METHODS.get(comparison)

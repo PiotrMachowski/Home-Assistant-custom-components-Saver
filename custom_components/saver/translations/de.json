@@ -1,0 +1,278 @@
+{
+    "config": {
+        "abort": {
+            "already_configured": "Saver ist bereits eingerichtet."
+        },
+        "step": {
+            "user": {
+                "description": "Möchtest du Saver einrichten?"
+            }
+        }
+    },
+    "conditions": {
+        "time_elapsed": {
+            "name": "Saver: Vergangene Zeit",
+            "description": "Prüft, ob seit der gespeicherten Zeit mehr oder weniger als die angegebene Dauer vergangen ist",
+            "fields": {
+                "variable": {
+                    "name": "Variable",
+                    "description": "Name der Saver-Variable, die einen Zeitpunkt enthält. Leer lassen, um die eigene Variable dieser Automation zu verwenden."
+                },
+                "above": {
+                    "name": "Mehr als (Sekunden)",
+                    "description": "Wahr, wenn mehr Sekunden vergangen sind als hier angegeben"
+                },
+                "below": {
+                    "name": "Weniger als (Sekunden)",
+                    "description": "Wahr, wenn weniger Sekunden vergangen sind als hier angegeben"
+                }
+            }
+        },
+        "compare_value": {
+            "name": "Saver: Wert vergleichen",
+            "description": "Vergleicht eine gespeicherte Variable mit einem Wert",
+            "fields": {
+                "variable": {
+                    "name": "Variable",
+                    "description": "Name der Saver-Variable, die verglichen wird. Leer lassen, um die eigene Variable dieser Automation zu verwenden."
+                },
+                "comparison": {
+                    "name": "Vergleich",
+                    "description": "Art des Vergleichs"
+                },
+                "value": {
+                    "name": "Wert",
+                    "description": "Wert, mit dem die Variable verglichen wird"
+                }
+            }
+        },
+        "compare_time": {
+            "name": "Saver: Zeit vergleichen",
+            "description": "Vergleicht einen gespeicherten Zeitpunkt mit einem anderen oder mit der aktuellen Zeit",
+            "fields": {
+                "variable": {
+                    "name": "Variable",
+                    "description": "Name der Saver-Variable, die einen Zeitpunkt enthält. Leer lassen, um die eigene Variable dieser Automation zu verwenden."
+                },
+                "comparison": {
+                    "name": "Vergleich",
+                    "description": "Art des Zeitvergleichs"
+                },
+                "compare_to": {
+                    "name": "Vergleichen mit",
+                    "description": "Uhrzeit oder Zeitpunkt zum Vergleichen (nicht nötig bei „Nach der aktuellen Zeit“)"
+                }
+            }
+        },
+        "timer_finished": {
+            "name": "Saver: Timer ist abgelaufen",
+            "description": "Wahr, wenn dieser Lauf vom Auslöser „Saver: Timer abgelaufen“ gestartet wurde. Damit trennst du, was am Ende des Timers passiert, vom Rest.",
+            "fields": {
+                "name": {
+                    "name": "Name (optional)",
+                    "description": "Nur nötig, wenn die Automation mehrere Timer hat. Leer passt jeder abgelaufene Saver-Timer dieser Automation."
+                }
+            }
+        },
+        "timer_running": {
+            "name": "Saver: Timer läuft",
+            "description": "Wahr, solange der Timer läuft.",
+            "fields": {
+                "name": {
+                    "name": "Name (optional)",
+                    "description": "Leer lassen für den Timer dieser Automation."
+                }
+            }
+        },
+        "done_today": {
+            "name": "Saver: Heute schon erledigt",
+            "description": "Wahr, wenn „Als erledigt merken“ heute schon ausgeführt wurde. Zusammen mit „Nicht“ passiert etwas nur einmal am Tag.",
+            "fields": {
+                "name": {
+                    "name": "Name (optional)",
+                    "description": "Leer lassen für diese Automation. Zum Teilen denselben Namen wie bei „Als erledigt merken“ eintragen."
+                }
+            }
+        }
+    },
+    "triggers": {
+        "compare_time": {
+            "name": "Saver: Zeit der Variable erreicht",
+            "description": "Löst aus, wenn die in einer Saver-Variable gespeicherte Uhrzeit oder der Zeitpunkt erreicht ist. Plant sich neu, wenn sich die Variable ändert.",
+            "fields": {
+                "variable": {
+                    "name": "Variable",
+                    "description": "Name der Saver-Variable mit einer Uhrzeit (HH:MM[:SS]) oder einem ISO-Zeitpunkt. Leer lassen, um die eigene Variable dieser Automation zu verwenden."
+                },
+                "offset": {
+                    "name": "Versatz (Sekunden)",
+                    "description": "Optionaler Versatz in Sekunden zur gespeicherten Zeit. Negative Werte lösen vorher aus, positive danach."
+                }
+            }
+        },
+        "timer_finished": {
+            "name": "Saver: Timer abgelaufen",
+            "description": "Startet die Automation, wenn der mit „Timer starten“ gestartete Timer abgelaufen ist. Achtung: Die Bedingungen der Automation („Und wenn“) gelten auch für diesen Lauf.",
+            "fields": {
+                "name": {
+                    "name": "Name (optional)",
+                    "description": "Leer lassen für den Timer dieser Automation. Nur nötig bei mehreren Timern oder wenn eine andere Automation den Timer startet."
+                }
+            }
+        }
+    },
+    "selector": {
+        "condition_compare_value_comparison": {
+            "options": {
+                "eq": "Gleich",
+                "neq": "Ungleich",
+                "gt": "Größer als",
+                "lt": "Kleiner als",
+                "gte": "Größer oder gleich",
+                "lte": "Kleiner oder gleich"
+            }
+        },
+        "condition_compare_time_comparison": {
+            "options": {
+                "after": "Nach",
+                "before": "Vor",
+                "after_now": "Nach der aktuellen Zeit"
+            }
+        }
+    },
+    "services": {
+        "clear": {
+            "name": "Speicher leeren",
+            "description": "Löscht alle gespeicherten Daten, auch laufende Timer."
+        },
+        "delete": {
+            "name": "Entität löschen",
+            "description": "Löscht den gespeicherten Zustand einer Entität.",
+            "fields": {
+                "entity_id": {
+                    "name": "Entität",
+                    "description": "Entität, die aus Saver gelöscht wird."
+                }
+            }
+        },
+        "delete_regex": {
+            "name": "Entitäten per Regex löschen",
+            "description": "Löscht die gespeicherten Zustände aller Entitäten, die zum Regex passen.",
+            "fields": {
+                "entity_id_regex": {
+                    "name": "Regex",
+                    "description": "Regex, mit dem Entitäten aus Saver gelöscht werden."
+                }
+            }
+        },
+        "delete_variable": {
+            "name": "Variable löschen",
+            "description": "Löscht eine gespeicherte Variable.",
+            "fields": {
+                "name": {
+                    "name": "Variable",
+                    "description": "Name der Variable, die gelöscht wird. Leer lassen, um die eigene Variable dieser Automation zu verwenden."
+                }
+            }
+        },
+        "delete_variable_regex": {
+            "name": "Variablen per Regex löschen",
+            "description": "Löscht alle gespeicherten Variablen, die zum Regex passen.",
+            "fields": {
+                "regex": {
+                    "name": "Regex",
+                    "description": "Regex, mit dem Variablen aus Saver gelöscht werden."
+                }
+            }
+        },
+        "set_variable": {
+            "name": "Variable setzen",
+            "description": "Setzt eine Variable auf einen eigenen Wert, den Zustand einer Entität oder die aktuelle Zeit.\nEs kann nur eines von „Wert“, „Entität“ oder „Aktuelle Zeit verwenden“ benutzt werden.",
+            "fields": {
+                "name": {
+                    "name": "Variable",
+                    "description": "Name der Variable, die gesetzt wird. Leer lassen, um die eigene Variable dieser Automation zu verwenden."
+                },
+                "value": {
+                    "name": "Wert",
+                    "description": "Eigener Wert.\nNicht zusammen mit „Entität“ oder „Aktuelle Zeit verwenden“ möglich."
+                },
+                "value_entity": {
+                    "name": "Entität",
+                    "description": "Entität, deren aktueller Zustand als Wert verwendet wird.\nNicht zusammen mit „Wert“ oder „Aktuelle Zeit verwenden“ möglich."
+                },
+                "use_current_time": {
+                    "name": "Aktuelle Zeit verwenden",
+                    "description": "Setzt die Variable auf das aktuelle Datum mit Uhrzeit (ISO 8601).\nDamit sind Zeitvergleiche über mehrere Tage möglich.\nNicht zusammen mit „Wert“ oder „Entität“ möglich."
+                }
+            }
+        },
+        "save_state": {
+            "name": "Zustand speichern",
+            "description": "Speichert Zustand und Einstellungen der Entität.",
+            "fields": {
+                "entity_id": {
+                    "name": "Entität",
+                    "description": "Entität(en), die gespeichert werden."
+                }
+            }
+        },
+        "restore_state": {
+            "name": "Zustände wiederherstellen",
+            "description": "Stellt gespeicherte Zustände von Entitäten wieder her.",
+            "fields": {
+                "entity_id": {
+                    "name": "Entität",
+                    "description": "Entität(en), die wiederhergestellt werden."
+                },
+                "delete_after_run": {
+                    "name": "Danach löschen",
+                    "description": "Löscht den gespeicherten Zustand nach dem Wiederherstellen. Standard: ja [optional]"
+                },
+                "transition": {
+                    "name": "Übergang",
+                    "description": "Übergangszeit beim Wiederherstellen (nur für Lichter)."
+                }
+            }
+        },
+        "start_timer": {
+            "name": "Timer starten",
+            "description": "Startet einen Timer. Ist er abgelaufen, startet der Auslöser „Saver: Timer abgelaufen“ die Automation erneut. Läuft der Timer schon, beginnt er von vorn. Er übersteht einen Neustart von Home Assistant.",
+            "fields": {
+                "duration": {
+                    "name": "Dauer",
+                    "description": "Wie lange der Timer läuft."
+                },
+                "name": {
+                    "name": "Name (optional)",
+                    "description": "Leer lassen für den Timer dieser Automation. Einen Namen brauchst du bei mehreren Timern, für einen gemeinsamen Timer mehrerer Automationen oder in einem Skript."
+                }
+            }
+        },
+        "cancel_timer": {
+            "name": "Timer abbrechen",
+            "description": "Stoppt den Timer. Der Auslöser „Saver: Timer abgelaufen“ löst dann nicht aus.",
+            "fields": {
+                "name": {
+                    "name": "Name (optional)",
+                    "description": "Leer lassen für den Timer dieser Automation."
+                }
+            }
+        },
+        "mark_done": {
+            "name": "Als erledigt merken",
+            "description": "Merkt sich, dass etwas gerade erledigt wurde. Prüfen kannst du das mit der Bedingung „Saver: Heute schon erledigt“.",
+            "fields": {
+                "name": {
+                    "name": "Name (optional)",
+                    "description": "Leer lassen für diese Automation. Mit einem Namen können es mehrere Automationen teilen."
+                }
+            }
+        }
+    },
+    "exceptions": {
+        "name_required": {
+            "message": "Bitte einen Namen eintragen. Das Feld darf nur in einer Automation leer bleiben."
+        }
+    }
+}

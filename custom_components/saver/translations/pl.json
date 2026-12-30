@@ -16,7 +16,7 @@
             "fields": {
                 "variable": {
                     "name": "Zmienna",
-                    "description": "Nazwa zmiennej Saver zawierającej wartość daty i czasu"
+                    "description": "Nazwa zmiennej Saver zawierającej wartość daty i czasu. Pozostaw puste, aby użyć własnej zmiennej tej automatyzacji."
                 },
                 "above": {
                     "name": "Powyżej (sekundy)",
@@ -34,7 +34,7 @@
             "fields": {
                 "variable": {
                     "name": "Zmienna",
-                    "description": "Nazwa zmiennej Saver do porównania"
+                    "description": "Nazwa zmiennej Saver do porównania. Pozostaw puste, aby użyć własnej zmiennej tej automatyzacji."
                 },
                 "comparison": {
                     "name": "Porównanie",
@@ -52,7 +52,7 @@
             "fields": {
                 "variable": {
                     "name": "Zmienna",
-                    "description": "Nazwa zmiennej Saver zawierającej wartość daty i czasu"
+                    "description": "Nazwa zmiennej Saver zawierającej wartość daty i czasu. Pozostaw puste, aby użyć własnej zmiennej tej automatyzacji."
                 },
                 "comparison": {
                     "name": "Porównanie",
@@ -61,6 +61,36 @@
                 "compare_to": {
                     "name": "Porównaj z",
                     "description": "Czas lub data do porównania (nie wymagane dla 'Po aktualnym czasie')"
+                }
+            }
+        },
+        "timer_finished": {
+            "name": "Saver: Minutnik zakończony",
+            "description": "Prawda, jeśli to uruchomienie zostało wywołane przez wyzwalacz \"Saver: Minutnik zakończony\". Pozwala oddzielić to, co dzieje się po upływie czasu, od reszty.",
+            "fields": {
+                "name": {
+                    "name": "Nazwa (opcjonalnie)",
+                    "description": "Potrzebne tylko przy kilku minutnikach w automatyzacji. Puste pole pasuje do każdego zakończonego minutnika Saver tej automatyzacji."
+                }
+            }
+        },
+        "timer_running": {
+            "name": "Saver: Minutnik działa",
+            "description": "Prawda, dopóki minutnik działa.",
+            "fields": {
+                "name": {
+                    "name": "Nazwa (opcjonalnie)",
+                    "description": "Pozostaw puste dla minutnika tej automatyzacji."
+                }
+            }
+        },
+        "done_today": {
+            "name": "Saver: Dziś już wykonano",
+            "description": "Prawda, jeśli akcja \"Oznacz jako wykonane\" została już dziś wywołana. Użyj z \"Nie\", aby zrobić coś tylko raz dziennie.",
+            "fields": {
+                "name": {
+                    "name": "Nazwa (opcjonalnie)",
+                    "description": "Pozostaw puste dla tej automatyzacji. Podaj tę samą nazwę co w \"Oznacz jako wykonane\", aby ją współdzielić."
                 }
             }
         }
@@ -72,11 +102,21 @@
             "fields": {
                 "variable": {
                     "name": "Zmienna",
-                    "description": "Nazwa zmiennej Saver zawierającej czas (HH:MM[:SS]), bądź datę"
+                    "description": "Nazwa zmiennej Saver zawierającej czas (HH:MM[:SS]), bądź datę. Pozostaw puste, aby użyć własnej zmiennej tej automatyzacji."
                 },
                 "offset": {
                     "name": "Przesunięcie (sekundy)",
                     "description": "Przesunięcie wyzwolenia względem zapisanego czasu. (opcjonalne)"
+                }
+            }
+        },
+        "timer_finished": {
+            "name": "Saver: Minutnik zakończony",
+            "description": "Uruchamia automatyzację, gdy upłynie czas minutnika uruchomionego akcją \"Uruchom minutnik\". Uwaga: warunki automatyzacji dotyczą także tego uruchomienia.",
+            "fields": {
+                "name": {
+                    "name": "Nazwa (opcjonalnie)",
+                    "description": "Pozostaw puste dla minutnika tej automatyzacji. Potrzebne tylko przy kilku minutnikach lub gdy minutnik uruchamia inna automatyzacja."
                 }
             }
         }
@@ -103,7 +143,7 @@
     "services": {
         "clear": {
             "name": "Wyczyść dane",
-            "description": "Czyści wszystkie zapisane wartości."
+            "description": "Czyści wszystkie zapisane wartości, w tym działające minutniki."
         },
         "delete": {
             "name": "Usuń encję",
@@ -131,7 +171,7 @@
             "fields": {
                 "name": {
                     "name": "Zmienna",
-                    "description": "Nazwa zmiennej, której wartość powinna zostać usunięta."
+                    "description": "Nazwa zmiennej, której wartość powinna zostać usunięta. Pozostaw puste, aby użyć własnej zmiennej tej automatyzacji."
                 }
             }
         },
@@ -147,12 +187,11 @@
         },
         "set_variable": {
             "name": "Ustaw zmienną",
-            "description": "Sets a variable to a manual value, an entity state, or the current timestamp.\nOnly one of \"Value\", \"Entity\" or \"Use current time\" can be used.",
             "description": "Zapisuje w zmiennej ręcznie podaną wartość, stan encji, bądź aktualny czas.\nTylko jedna z pozycji \"Wartość\", \"Encja\" bądź \"Aktualny czas\" może zostać użyta.",
             "fields": {
                 "name": {
                     "name": "Zmienna",
-                    "description": "Nazwa zmiennej, której wartość zostanie ustawiona."
+                    "description": "Nazwa zmiennej, której wartość zostanie ustawiona. Pozostaw puste, aby użyć własnej zmiennej tej automatyzacji."
                 },
                 "value": {
                     "name": "Wartość",
@@ -195,6 +234,45 @@
                     "description": "Czas potrzebny na przejście do następnego stanu (dotyczy tylko encji świateł)."
                 }
             }
+        },
+        "start_timer": {
+            "name": "Uruchom minutnik",
+            "description": "Uruchamia minutnik. Po upływie czasu wyzwalacz \"Saver: Minutnik zakończony\" ponownie uruchamia automatyzację. Jeśli minutnik już działa, zaczyna od nowa. Działa także po restarcie Home Assistant.",
+            "fields": {
+                "duration": {
+                    "name": "Czas trwania",
+                    "description": "Jak długo działa minutnik."
+                },
+                "name": {
+                    "name": "Nazwa (opcjonalnie)",
+                    "description": "Pozostaw puste dla minutnika tej automatyzacji. Podaj nazwę przy kilku minutnikach, minutniku współdzielonym przez automatyzacje lub w skrypcie."
+                }
+            }
+        },
+        "cancel_timer": {
+            "name": "Anuluj minutnik",
+            "description": "Zatrzymuje minutnik. Wyzwalacz \"Saver: Minutnik zakończony\" nie zostanie uruchomiony.",
+            "fields": {
+                "name": {
+                    "name": "Nazwa (opcjonalnie)",
+                    "description": "Pozostaw puste dla minutnika tej automatyzacji."
+                }
+            }
+        },
+        "mark_done": {
+            "name": "Oznacz jako wykonane",
+            "description": "Zapamiętuje, że coś zostało właśnie wykonane. Sprawdzisz to warunkiem \"Saver: Dziś już wykonano\".",
+            "fields": {
+                "name": {
+                    "name": "Nazwa (opcjonalnie)",
+                    "description": "Pozostaw puste dla tej automatyzacji. Podaj nazwę, aby współdzielić ją z innymi automatyzacjami."
+                }
+            }
+        }
+    },
+    "exceptions": {
+        "name_required": {
+            "message": "Podaj nazwę. Pole może pozostać puste tylko w automatyzacji."
         }
     }
 }

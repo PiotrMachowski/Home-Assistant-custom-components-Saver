@@ -11,14 +11,16 @@ def parse_datetime_with_kind(value: str) -> tuple[datetime | None, str | None]:
     not UTC, since users typically store local timestamps.
     """
     local_tz = dt_util.DEFAULT_TIME_ZONE
+    # A date-only value (YYYY-MM-DD) must be checked first: dt_util.parse_datetime
+    # also accepts it and would report it as "datetime".
+    d = dt_util.parse_date(value)
+    if d is not None:
+        return datetime(d.year, d.month, d.day, tzinfo=local_tz), "date"
     dt = dt_util.parse_datetime(value)
     if dt is not None:
         if dt.tzinfo is None:
             dt = dt.replace(tzinfo=local_tz)
         return dt, "datetime"
-    d = dt_util.parse_date(value)
-    if d is not None:
-        return datetime(d.year, d.month, d.day, tzinfo=local_tz), "date"
     t = dt_util.parse_time(value)
     if t is not None:
         today = dt_util.now().date()

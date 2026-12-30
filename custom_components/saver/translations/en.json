@@ -16,7 +16,7 @@
             "fields": {
                 "variable": {
                     "name": "Variable",
-                    "description": "Name of the Saver variable containing a datetime value"
+                    "description": "Name of the Saver variable containing a datetime value. Leave empty to use this automation's own variable."
                 },
                 "above": {
                     "name": "Above (seconds)",
@@ -34,7 +34,7 @@
             "fields": {
                 "variable": {
                     "name": "Variable",
-                    "description": "Name of the Saver variable to compare"
+                    "description": "Name of the Saver variable to compare. Leave empty to use this automation's own variable."
                 },
                 "comparison": {
                     "name": "Comparison",
@@ -52,7 +52,7 @@
             "fields": {
                 "variable": {
                     "name": "Variable",
-                    "description": "Name of the Saver variable containing a datetime value"
+                    "description": "Name of the Saver variable containing a datetime value. Leave empty to use this automation's own variable."
                 },
                 "comparison": {
                     "name": "Comparison",
@@ -61,6 +61,36 @@
                 "compare_to": {
                     "name": "Compare to",
                     "description": "Time or datetime to compare against (not needed for 'After current time')"
+                }
+            }
+        },
+        "timer_finished": {
+            "name": "Saver: Timer finished",
+            "description": "True if this run was started by the trigger \"Saver: Timer finished\". Use it to separate what happens at the end of the timer from the rest.",
+            "fields": {
+                "name": {
+                    "name": "Name (optional)",
+                    "description": "Only needed if the automation has several timers. Left empty, any finished Saver timer of this automation matches."
+                }
+            }
+        },
+        "timer_running": {
+            "name": "Saver: Timer is running",
+            "description": "True while the timer is running.",
+            "fields": {
+                "name": {
+                    "name": "Name (optional)",
+                    "description": "Leave empty for the timer of this automation."
+                }
+            }
+        },
+        "done_today": {
+            "name": "Saver: Already done today",
+            "description": "True if \"Mark as done\" already ran today. Use it with \"Not\" to do something only once a day.",
+            "fields": {
+                "name": {
+                    "name": "Name (optional)",
+                    "description": "Leave empty for this automation. Enter the same name as in \"Mark as done\" to share it."
                 }
             }
         }
@@ -72,11 +102,21 @@
             "fields": {
                 "variable": {
                     "name": "Variable",
-                    "description": "Name of the Saver variable containing a time (HH:MM[:SS]) or ISO datetime value"
+                    "description": "Name of the Saver variable containing a time (HH:MM[:SS]) or ISO datetime value. Leave empty to use this automation's own variable."
                 },
                 "offset": {
                     "name": "Offset (seconds)",
                     "description": "Optional offset in seconds applied to the stored time. Negative values fire before, positive after."
+                }
+            }
+        },
+        "timer_finished": {
+            "name": "Saver: Timer finished",
+            "description": "Starts the automation when the timer started with \"Start timer\" has run out. Note: the conditions of the automation (\"And if\") apply to this run, too.",
+            "fields": {
+                "name": {
+                    "name": "Name (optional)",
+                    "description": "Leave empty for the timer of this automation. Only needed for several timers, or for a timer started by another automation."
                 }
             }
         }
@@ -103,7 +143,7 @@
     "services": {
         "clear": {
             "name": "Clear storage",
-            "description": "Deletes all saved data."
+            "description": "Deletes all saved data, including running timers."
         },
         "delete": {
             "name": "Delete entity",
@@ -131,7 +171,7 @@
             "fields": {
                 "name": {
                     "name": "Variable",
-                    "description": "Name of the variable to delete from Saver."
+                    "description": "Name of the variable to delete from Saver. Leave empty to use this automation's own variable."
                 }
             }
         },
@@ -151,7 +191,7 @@
             "fields": {
                 "name": {
                     "name": "Variable",
-                    "description": "Name of the variable to be set."
+                    "description": "Name of the variable to be set. Leave empty to use this automation's own variable."
                 },
                 "value": {
                     "name": "Value",
@@ -194,6 +234,45 @@
                     "description": "Transition that should be used during state restoring (applicable only for light entities)."
                 }
             }
+        },
+        "start_timer": {
+            "name": "Start timer",
+            "description": "Starts a timer. When it has run out, the trigger \"Saver: Timer finished\" starts the automation again. If the timer is already running, it starts over. It survives a restart of Home Assistant.",
+            "fields": {
+                "duration": {
+                    "name": "Duration",
+                    "description": "How long the timer runs."
+                },
+                "name": {
+                    "name": "Name (optional)",
+                    "description": "Leave empty for the timer of this automation. Enter a name for several timers, for a timer shared by automations, or in a script."
+                }
+            }
+        },
+        "cancel_timer": {
+            "name": "Cancel timer",
+            "description": "Stops the timer. The trigger \"Saver: Timer finished\" will not fire.",
+            "fields": {
+                "name": {
+                    "name": "Name (optional)",
+                    "description": "Leave empty for the timer of this automation."
+                }
+            }
+        },
+        "mark_done": {
+            "name": "Mark as done",
+            "description": "Remembers that something was done just now. Check it with the condition \"Saver: Already done today\".",
+            "fields": {
+                "name": {
+                    "name": "Name (optional)",
+                    "description": "Leave empty for this automation. Enter a name to share it with other automations."
+                }
+            }
+        }
+    },
+    "exceptions": {
+        "name_required": {
+            "message": "Please enter a name. It can only be left empty inside an automation."
         }
     }
 }
